@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using ShippingManagementSystem.Application.DTOs.AuthenticationDTOs;
@@ -243,6 +243,7 @@ namespace ShippingManagementSystem.Application.Services.IdentityServices
             var claims = new List<Claim>()
             {
                 new Claim(ClaimTypes.Email,user.Email),
+                new Claim(ClaimTypes.NameIdentifier,user.Id),
                 new Claim(JwtRegisteredClaimNames.Jti,Guid.NewGuid().ToString())
             }
             .Union(UserClaims)
@@ -356,6 +357,20 @@ namespace ShippingManagementSystem.Application.Services.IdentityServices
                 };
         }
   
+        #endregion
+
+        #region Caller lookup
+
+        // Used only for tokens issued before the id claim was added to the JWT.
+        public async Task<string?> GetUserIdByEmailAsync(string email)
+        {
+            if (string.IsNullOrEmpty(email))
+                return null;
+
+            var user = await _userManager.FindByEmailAsync(email);
+            return user?.Id;
+        }
+
         #endregion
 
         #region UpdateUserData

@@ -1,4 +1,4 @@
-﻿using ShippingManagementSystem.Application.DTOs.AuthenticationDTOs;
+using ShippingManagementSystem.Application.DTOs.AuthenticationDTOs;
 using ShippingManagementSystem.Domain.DTOs.AuthenticationDTOs;
 using System;
 using System.Collections.Generic;
@@ -16,5 +16,6 @@ namespace ShippingManagementSystem.Domain.Interfaces
         Task<string> ChangePassword(ChangePasswordDTO dto);
         Task<object> GetSpecificUser(string role, string id);
         Task<(bool IsSuccess, string Message)> UpdateUserData(SpecificUserDataDTO dto);
+        Task<string?> GetUserIdByEmailAsync(string email);
     }
 }

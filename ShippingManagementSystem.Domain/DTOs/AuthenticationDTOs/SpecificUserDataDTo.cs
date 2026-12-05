@@ -1,10 +1,10 @@
-﻿namespace ShippingManagementSystem.Domain.DTOs.AuthenticationDTOs
+namespace ShippingManagementSystem.Domain.DTOs.AuthenticationDTOs
 {
     public class SpecificUserDataDTO
     {
-        /// <summary>The unique identifier of the user.</summary>
+        /// <summary>Ignored on edit: the profile being edited is always the caller's, taken from the token.</summary>
         /// <example>usr_abcd1234</example>
-        public string Id { get; set; }
+        public string? Id { get; set; }
 
         /// <summary>The full legal name of the user.</summary>
         /// <example>Khaled Ayman</example>
