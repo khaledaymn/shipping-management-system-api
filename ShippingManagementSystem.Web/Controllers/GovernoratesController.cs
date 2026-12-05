@@ -198,7 +198,9 @@ namespace ShippingManagementSystem.Web.Controllers
                     return BadRequest(new { message });
                 }
 
-                return Created("", governorateDTO);
+                // Same body shape as Update and Delete: { message }. The Angular service
+                // reads response.message, and echoing the DTO gave it undefined.
+                return Created("", new { message });
             }
             catch (Exception ex)
             {
