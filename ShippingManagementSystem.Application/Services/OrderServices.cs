@@ -139,11 +139,21 @@ namespace ShippingManagementSystem.Application.Services
                 if (merchant == null)
                     return (false, $"Merchant with id {orderDTO.MerchantId} not found");
                 
+                // Parse the enums up front so a bad value fails with a clear message
+                if (!Enum.TryParse<OrderType>(orderDTO.OrderType, true, out var orderType))
+                    return (false, $"Invalid order type: '{orderDTO.OrderType}'. Allowed values: {string.Join(", ", Enum.GetNames<OrderType>())}");
+
+                if (!Enum.TryParse<PaymentType>(orderDTO.PaymentType, true, out var paymentType))
+                    return (false, $"Invalid payment type: '{orderDTO.PaymentType}'. Allowed values: {string.Join(", ", Enum.GetNames<PaymentType>())}");
+
+                if (orderDTO.ShippingToVillage && string.IsNullOrWhiteSpace(orderDTO.VillageAndStreet))
+                    return (false, "Village and street are required when shipping to a village");
+
                 // Calculate total weight from products
                 int totalWeight = orderDTO.Products.Sum(p => p.Weight * p.Quantity);
                 
                 // Calculate charge price based on the algorithm provided
-                double chargePrice = await CalculateChargePrice(orderDTO, totalWeight);
+                double chargePrice = await CalculateChargePrice(orderDTO, totalWeight, orderType);
                 
                 // Create order
                 var order = new Order
@@ -157,36 +167,32 @@ namespace ShippingManagementSystem.Application.Services
                     OrderPrice = orderDTO.OrderPrice,
                     ChargePrice = chargePrice,
                     OrderState = OrderState.New,
-                    OrderType = Enum.Parse<OrderType>(orderDTO.OrderType),
-                    PaymentType = Enum.Parse<PaymentType>(orderDTO.PaymentType),
+                    OrderType = orderType,
+                    PaymentType = paymentType,
                     TotalWeight = totalWeight,
                     ShippingToVillage = orderDTO.ShippingToVillage,
                     CityId = orderDTO.CityId,
                     ChargeTypeId = orderDTO.ChargeTypeId,
                     BranchId = orderDTO.BranchId,
                     MerchantId = orderDTO.MerchantId,
-                    AmountReceived = CalculateAmountReceived(orderDTO.PaymentType, orderDTO.OrderPrice)
+                    AmountReceived = CalculateAmountReceived(paymentType, orderDTO.OrderPrice)
                 };
-                
-                await _unitOfWork.Repository<Order>().Add(order);
-                await _unitOfWork.Save();
-                
-                // Add products
+
+                // Attach the products to the order before saving so the order and its
+                // products are written in a single transaction (no half-created orders).
                 foreach (var productDTO in orderDTO.Products)
                 {
-                    var product = new Product
+                    order.Products!.Add(new Product
                     {
                         Name = productDTO.Name,
                         Weight = productDTO.Weight,
-                        Quantity = productDTO.Quantity,
-                        OrderId = order.Id
-                    };
-                    
-                    await _unitOfWork.Repository<Product>().Add(product);
+                        Quantity = productDTO.Quantity
+                    });
                 }
-                
+
+                await _unitOfWork.Repository<Order>().Add(order);
                 await _unitOfWork.Save();
-                
+
                 return (true, $"Order created successfully with ID: {order.Id}");
             }
             catch (Exception ex)
@@ -353,7 +359,7 @@ namespace ShippingManagementSystem.Application.Services
             };
         }
         
-        private async Task<double> CalculateChargePrice(CreateOrderDTO order, int totalWeight)
+        private async Task<double> CalculateChargePrice(CreateOrderDTO order, int totalWeight, OrderType orderType)
         {
             double chargePrice = 0;
 
@@ -383,18 +389,23 @@ namespace ShippingManagementSystem.Application.Services
                     chargePrice += city.ChargePrice;
 
                 
+                // Global pricing settings live in a single Standard row (id 1).
+                // Read it once and fail clearly when it is missing instead of
+                // dereferencing null / blocking on .Result.
+                var standard = await _unitOfWork.Repository<Standard>().GetById(1);
+                if (standard == null)
+                    throw new InvalidOperationException("The global pricing settings (Standard id 1) are not configured");
+
                 // Add village price if shipping to village
                 if (order.ShippingToVillage)
                 {
-                    // You might need to get this from a settings/standard entity
-                    chargePrice += _unitOfWork.Repository<Standard>().GetById(1).Result.VillagePrice; // Default village price, adjust as needed
+                    chargePrice += standard.VillagePrice;
                 }
-                
+
                 // Add charge for extra weight
-                // You might need to get standard weight and KG price from a settings entity
-                int standardWeight = _unitOfWork.Repository<Standard>().GetById(1).Result.StandardWeight; // Default standard weight, adjust as needed
-                double kgPrice = _unitOfWork.Repository<Standard>().GetById(1).Result.KGprice; // Default price per KG, adjust as needed
-                
+                int standardWeight = standard.StandardWeight;
+                double kgPrice = standard.KGprice;
+
                 if (totalWeight > standardWeight)
                 {
                     var extraWeight = totalWeight - standardWeight;
@@ -403,7 +414,7 @@ namespace ShippingManagementSystem.Application.Services
                 }
 
                 // Add pickup price if needed
-                if (order.OrderType == OrderType.PickupFromTheMerchant.ToString())
+                if (orderType == OrderType.PickupFromTheMerchant)
                 {
                     // Use merchant's special pickup price if available
                     if (merchant.SpecialPickUp.HasValue)
@@ -423,21 +434,15 @@ namespace ShippingManagementSystem.Application.Services
             }
             catch (Exception ex)
             {
-                throw new Exception("Error in calculating charge price", ex);
+                throw new Exception($"Error in calculating charge price: {ex.Message}", ex);
             }
         }
         
-        private double CalculateAmountReceived(string paymentType, double orderPrice)
+        private double CalculateAmountReceived(PaymentType paymentType, double orderPrice)
         {
-            switch (paymentType)
-            {
-                case "CashOnDelivery":
-                    return orderPrice;
-                case "ExchangeOrder":
-                    return 0;
-                default:
-                    return 0;
-            }
+            // Only cash on delivery is collected from the customer; the other
+            // payment types are settled outside the delivery.
+            return paymentType == PaymentType.CashOnDelivery ? orderPrice : 0;
         }
 
         #endregion
@@ -475,7 +480,7 @@ namespace ShippingManagementSystem.Application.Services
                     int totalWeight = orderDTO.Products.Sum(p => p.Weight * p.Quantity);
 
                     // Calculate charge price
-                    double chargePrice = await CalculateChargePrice(orderDTO, totalWeight);
+                    double chargePrice = await CalculateChargePrice(orderDTO, totalWeight, Enum.Parse<OrderType>(orderDTO.OrderType));
 
                     // Create order
                     var order = new Order
@@ -497,7 +502,7 @@ namespace ShippingManagementSystem.Application.Services
                         ChargeTypeId = orderDTO.ChargeTypeId,
                         BranchId = orderDTO.BranchId,
                         MerchantId = orderDTO.MerchantId,
-                        AmountReceived = CalculateAmountReceived(orderDTO.PaymentType, orderDTO.OrderPrice)
+                        AmountReceived = CalculateAmountReceived(Enum.Parse<PaymentType>(orderDTO.PaymentType), orderDTO.OrderPrice)
                     };
 
                     orders.Add(order);
