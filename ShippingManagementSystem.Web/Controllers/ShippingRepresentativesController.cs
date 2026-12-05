@@ -44,7 +44,7 @@ namespace ShippingManagementSystem.Web.Controllers
             Summary = "List shipping representatives",
             Description = "Returns a paginated list of representatives. Each has account details, the commission settings (`DiscountType` and `CompanyPercentage`) and the names of the governorates they cover.\n" +
                           "\n" +
-                          "The maximum `PageSize` is 10.\n" +
+                          "There is no enforced upper limit on `PageSize`; large values are allowed.\n" +
                           "\n" +
                           "**Access:** Admin, or an Employee with the `ShippingRepresentatives.View` permission.",
             Tags = new[] { "3. Merchants & Representatives" }

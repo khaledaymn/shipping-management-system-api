@@ -45,7 +45,7 @@ namespace ShippingManagementSystem.Web.Controllers
             Summary = "List cities",
             Description = "Returns a paginated list of cities with their `ChargePrice`, `PickUpPrice` and governorate name.\n" +
                           "\n" +
-                          "Filters: `Search`, `GovernorateId`, charge price range (`MinChargePrice`, `MaxChargePrice`), pickup price range (`MinPickUpPrice`, `MaxPickUpPrice`) and `IsDeleted`. `PageIndex` and `PageSize` must be at least 1. The maximum `PageSize` is 20.\n" +
+                          "Filters: `Search`, `GovernorateId`, charge price range (`MinChargePrice`, `MaxChargePrice`), pickup price range (`MinPickUpPrice`, `MaxPickUpPrice`) and `IsDeleted`. `PageIndex` and `PageSize` must be at least 1. There is no enforced upper limit on `PageSize`; large values are allowed.\n" +
                           "\n" +
                           "**Access:** Admin, Merchant, Shipping Representative, or an Employee with the `Cities.View` permission.\n" +
                           "\n" +

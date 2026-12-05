@@ -69,6 +69,11 @@ namespace ShippingManagementSystem.Web.Controllers
         {
             try
             {
+                if (param == null || param.PageIndex < 1 || param.PageSize < 1)
+                {
+                    return BadRequest(new { message = "PageIndex and PageSize must be greater than 0" });
+                }
+
                 var result = await _unitOfWork.OrderService.GetAllOrdersAsync(param);
                 return Ok(result);
             }
