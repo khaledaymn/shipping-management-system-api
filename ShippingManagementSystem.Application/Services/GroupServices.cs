@@ -103,7 +103,7 @@ namespace ShippingManagementSystem.Application.Services
             try
             {
                 using var transaction = await _unitOfWork.BeginTransactionAsync();
-                if (groupDTO.Permissions == null && groupDTO.Permissions.Count <= 0)
+                if (groupDTO.Permissions == null || groupDTO.Permissions.Count <= 0)
                 {
                     await _unitOfWork.RollbackAsync();
                     return (false, "Permissions are required to create a group");
@@ -164,7 +164,9 @@ namespace ShippingManagementSystem.Application.Services
                 {
                     // Clear existing permissions
                     var existingPermissions = await _unitOfWork.Repository<GroupMedule>().GetAll();
-                    await _unitOfWork.Repository<GroupMedule>().DeleteRange(existingPermissions.Where(g => g.GroupId == groupDTO.Id));
+                    // The group being updated is the one in the route. Using the id from the
+                    // body let a mismatched body id delete another group's permissions.
+                    await _unitOfWork.Repository<GroupMedule>().DeleteRange(existingPermissions.Where(g => g.GroupId == id));
                     result = await _unitOfWork.Save();
 
                     var Id = group.Id;
@@ -204,6 +206,7 @@ namespace ShippingManagementSystem.Application.Services
             }
             catch (Exception ex)
             {
+                try { await _unitOfWork.RollbackAsync(); } catch (Exception) { }
                 return (false, $"Error updating group: {ex.Message}");
             }
         }
