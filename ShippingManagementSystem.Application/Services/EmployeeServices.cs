@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 using ShippingManagementSystem.Domain.Specifications;
 using ShippingManagementSystem.Domain.Specifications.CustomSpecification.EmployeeSpecification;
 using ShippingManagementSystem.Application.UnitOfWork;
@@ -42,10 +42,15 @@ namespace ShippingManagementSystem.Domain.Services
 
             var random = new Random();
             var randomNumber = random.Next(00,99);
+
+            // Awaited: blocking on FindByNameAsync ties up a thread and can deadlock under load.
+            var requestedUserName = dto.Name.Replace(" ", "");
+            var userNameTaken = await _userManager.FindByNameAsync(requestedUserName) is not null;
+
             var newUser = new ApplicationUser
             {
                 Name = dto.Name,
-                UserName = _userManager.FindByNameAsync(dto.Name.Replace(" ","")).Result is not null ? dto.Name.Replace(" ", "")+randomNumber : dto.Name.Replace(" ",""),
+                UserName = userNameTaken ? requestedUserName + randomNumber : requestedUserName,
                 Email = dto.Email,
                 PhoneNumber = dto.PhoneNumber,
                 IsDeleted = false,

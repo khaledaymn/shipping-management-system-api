@@ -48,10 +48,14 @@ namespace ShippingManagementSystem.Application.Services
                 return (false, "Email already Exists");
             var random = new Random().Next(00, 99);
 
+            // Awaited: blocking on FindByNameAsync ties up a thread and can deadlock under load.
+            var requestedUserName = dto.Name.Replace(" ", "");
+            var userNameTaken = await _userManager.FindByNameAsync(requestedUserName) is not null;
+
             var newUser = new ApplicationUser
             {
                 Name = dto.Name,
-                UserName = _userManager.FindByNameAsync(dto.Name.Replace(" ", "")).Result is not null ? dto.Name.Replace(" ", "") + random : dto.Name.Replace(" ", ""),
+                UserName = userNameTaken ? requestedUserName + random : requestedUserName,
                 Email = dto.Email,
                 PhoneNumber = dto.PhoneNumber,
                 IsDeleted = false,
