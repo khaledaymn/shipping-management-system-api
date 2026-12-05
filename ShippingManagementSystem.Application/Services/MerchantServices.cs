@@ -128,15 +128,6 @@ namespace ShippingManagementSystem.Application.Services
             var merchants = await _unit.Repository<Merchant>().GetAllBySpecAsync(spec);
 
             var totalCount = await _unit.Repository<Merchant>().CountAsync(spec);
-            var SpecialDeliveryPrices = merchants.Select(merchant => new {
-                ListPrices = merchant.MerchantSpecialPrices?.Select(msp => new
-                {
-                    cityId = msp.CityId,
-                    SpecialPreice = msp.SpecialPrice,
-                    CityName = msp.City.Name,
-
-                }).ToList(),
-            });
 
             var result = merchants.Select(merchant => new MerchantDTO
             {
@@ -163,8 +154,7 @@ namespace ShippingManagementSystem.Application.Services
                 {
                     cityId = msp.CityId,
                     SpecialPrice = msp.SpecialPrice,
-                    CityName = msp.City.Name,
-                    
+                    CityName = msp.City?.Name
                 }).ToList(),
                 IsDeleted = merchant.User.IsDeleted,
                 RejectedOrderPrecentage = merchant.RejectedOrederPercentage
@@ -191,7 +181,8 @@ namespace ShippingManagementSystem.Application.Services
             var Merchant = await _unit.Repository<Merchant>().GetBySpecAsync(spec);
             if (Merchant != null)
             {
-                var specialPrices = await _unit.Repository<MerchantSpecialPrice>().GetAll();
+                var specialPrices = await _unit.Repository<MerchantSpecialPrice>()
+                    .GetAllBySpecAsync(new MerchantSpecialSpecifications(id));
                 
                 var user = await this._userManager.FindByIdAsync(id);
                 if (user == null)
@@ -228,12 +219,11 @@ namespace ShippingManagementSystem.Application.Services
                     })
                     .ToList() ?? new List<GetBranchDTO>(),
                     Name = user.Name,
-                    SpecialDeliveryPrices = specialPrices?.Where(sp => sp.MerchantId == id).Select(msp => new SpecialDeliveryPriceDTO
+                    SpecialDeliveryPrices = specialPrices?.Select(msp => new SpecialDeliveryPriceDTO
                     {
                         cityId = msp.CityId,
-                        CityName = msp?.City.Name,
-                        SpecialPrice = msp.SpecialPrice,
-
+                        CityName = msp.City?.Name,
+                        SpecialPrice = msp.SpecialPrice
                     }).ToList(),
                     IsDeleted = user.IsDeleted,
                     RejectedOrderPrecentage = Merchant.RejectedOrederPercentage,
@@ -286,7 +276,7 @@ namespace ShippingManagementSystem.Application.Services
 
 
                 if (dto.RejectedOrderPrecentage != null)
-                    merchant.RejectedOrederPercentage = dto.RejectedOrderPrecentage ?? 0;
+                    merchant.RejectedOrederPercentage = dto.RejectedOrderPrecentage.Value;
 
 
                 if (dto.SpecialPickUp.HasValue)
@@ -316,20 +306,28 @@ namespace ShippingManagementSystem.Application.Services
                 }
 
 
-                var existingMerchantSpecialPrices = await _unit.Repository<MerchantSpecialPrice>().GetAllBySpecAsync(new MerchantSpecialSpecifications(dto.Id));
-                if (existingMerchantSpecialPrices.Count > 0)
-                    await _unit.Repository<MerchantSpecialPrice>().DeleteRange(existingMerchantSpecialPrices);
-                if (dto.SpecialDeliveryPrices != null && dto.SpecialDeliveryPrices.Any() )
+                // Special city prices are only replaced when the request actually
+                // carries a list. Sending null (or leaving the field out) keeps the
+                // existing prices instead of wiping them.
+                if (dto.SpecialDeliveryPrices != null)
                 {
-                    var newMerchantSpecialForCities = dto.SpecialDeliveryPrices
-                        .Select(specialPrice => new MerchantSpecialPrice
-                        {
-                            MerchantId = dto.Id,
-                            CityId = specialPrice.cityId,
-                            SpecialPrice = specialPrice.SpecialPrice
-                        })
-                        .ToList();
-                    await _unit.Repository<MerchantSpecialPrice>().AddRange(newMerchantSpecialForCities);
+                    var existingMerchantSpecialPrices = await _unit.Repository<MerchantSpecialPrice>()
+                        .GetAllBySpecAsync(new MerchantSpecialSpecifications(dto.Id));
+                    if (existingMerchantSpecialPrices.Count > 0)
+                        await _unit.Repository<MerchantSpecialPrice>().DeleteRange(existingMerchantSpecialPrices);
+
+                    if (dto.SpecialDeliveryPrices.Any())
+                    {
+                        var newMerchantSpecialForCities = dto.SpecialDeliveryPrices
+                            .Select(specialPrice => new MerchantSpecialPrice
+                            {
+                                MerchantId = dto.Id,
+                                CityId = specialPrice.cityId,
+                                SpecialPrice = specialPrice.SpecialPrice
+                            })
+                            .ToList();
+                        await _unit.Repository<MerchantSpecialPrice>().AddRange(newMerchantSpecialForCities);
+                    }
                 }
 
                 await _unit.Save();
