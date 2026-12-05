@@ -5,6 +5,7 @@ using ShippingManagementSystem.Application.Helper;
 using ShippingManagementSystem.Application.UnitOfWork;
 using ShippingManagementSystem.Domain.DTOs;
 using ShippingManagementSystem.Domain.DTOs.OrderDTOs;
+using ShippingManagementSystem.Domain.Enums;
 using ShippingManagementSystem.Domain.DTOs.ProductDTOs;
 using ShippingManagementSystem.Domain.Interfaces;
 using ShippingManagementSystem.Domain.Specifications.OrderSpecification;
@@ -184,7 +185,10 @@ namespace ShippingManagementSystem.Web.Controllers
         [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> GetOrdersByStatus(string status)
         {
-            var orders = await _unitOfWork.OrderService.GetOrdersByStatusAsync(status);
+            if (!Enum.TryParse<OrderState>(status, true, out var orderState))
+                return BadRequest($"Invalid order status: {status}");
+
+            var orders = await _unitOfWork.OrderService.GetOrdersByStatusAsync(orderState.ToString());
             return Ok(orders);
         }
 
@@ -236,6 +240,8 @@ namespace ShippingManagementSystem.Web.Controllers
                           "**How the fee is calculated**\n" +
                           "\n" +
                           "1. Start with the merchant's special price for the destination city. If there is none, use the city's `ChargePrice`.\n" +
+                          "\n" +
+                          "Steps 2 and 3 read the global pricing settings (`Standard`). If that record is missing the order is rejected with a message that says so.\n" +
                           "2. If `ShippingToVillage` is true, add the village price from the global settings.\n" +
                           "3. If the total weight is above the standard weight, add the price per extra kg for the excess.\n" +
                           "4. If `OrderType` is `PickupFromTheMerchant`, add the pickup fee.\n" +
@@ -243,7 +249,7 @@ namespace ShippingManagementSystem.Web.Controllers
                           "\n" +
                           "The total weight is the sum of weight times quantity over all products.\n" +
                           "\n" +
-                          "**Access:** Admin, Merchant, or an Employee with the `Orders.View` permission. (The code checks `View` here, not `Create`.)\n" +
+                          "**Access:** Admin, Merchant, or an Employee with the `Orders.Create` permission.\n" +
                           "\n" +
                           "**Errors:**\n" +
                           "- 400: invalid body, or the city, branch, charge type or merchant was not found.",
