@@ -299,8 +299,8 @@ namespace ShippingManagementSystem.Web.Controllers
                           "**Access:** Any logged-in user (Admin, Merchant, Shipping Representative or Employee).\n" +
                           "\n" +
                           "**Errors:**\n" +
-                          "- 400: invalid request body.\n" +
-                          "- 404: user not found, wrong current password, or the new password is the same as the old one.\n" +
+                          "- 400: invalid request body, wrong current password, or the new password is the same as the old one. The body is `{ message }`.\n" +
+                          "- 404: user not found. The body is `{ message }`.\n" +
                           "- 500: unexpected server error.",
             Tags = new[] { "1. Account & Authentication" }
         )]
@@ -333,12 +333,17 @@ namespace ShippingManagementSystem.Web.Controllers
 
                 var result = await _unitOfWork.AuthenticationService.ChangePassword(model);
 
-                if (result != "Password changed successfully.")
-                {
-                    return NotFound(result);
-                }
+                if (result == "Password changed successfully.")
+                    return Ok(result);
 
-                return Ok(result);
+                // A wrong current password or a rejected new one is a bad request, not a
+                // missing resource. The body uses the same { message } shape as the rest of
+                // the API. The success body stays a plain string: the Angular client reads
+                // this endpoint as text.
+                if (result == "User not found!")
+                    return NotFound(new { message = result });
+
+                return BadRequest(new { message = result });
             }
             catch (Exception ex)
             {
