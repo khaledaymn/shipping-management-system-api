@@ -1,4 +1,4 @@
-﻿namespace ShippingManagementSystem.Domain.DTOs.DashboardDTOs
+namespace ShippingManagementSystem.Domain.DTOs.DashboardDTOs
 {
     public class DashboardSummaryDTO
     {
@@ -28,7 +28,7 @@
         /// <example>-5</example>
         public int ChangePending { get; set; }
 
-        /// <summary> Percentage shift in efficiency compared to the previous month. </summary>
+        /// <summary> Change in efficiency compared to the previous month, in percentage points (this month's rate minus last month's), rounded to 2 decimals. Bounded to -100..100. </summary>
         /// <example>2.5</example>
         public decimal ChangeEfficiency { get; set; }
         // <summary> Grand total of all orders currently processed by the service. </summary>

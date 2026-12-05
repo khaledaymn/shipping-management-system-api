@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using ShippingManagementSystem.Domain.DTOs.DashboardDTOs;
 using ShippingManagementSystem.Domain.Enums;
 using ShippingManagementSystem.Domain.Interfaces;
@@ -166,8 +166,13 @@ namespace ShippingManagementSystem.Application.Services
             dashboardDto.ChangeAssigned = (currentSummary?.TotalOrders ?? 0) - (previousSummary?.TotalOrders ?? 0);
             dashboardDto.ChangeCompleted = (dashboardDto.CompletedOrders) - (previousSummary?.CompletedOrders ?? 0);
             dashboardDto.ChangePending = (dashboardDto.PendingOrders) - (previousSummary?.PendingOrders ?? 0);
+            // The change is a difference in percentage points, so it is bounded to -100..100.
+            // It is rounded like EfficiencyRate, otherwise the decimal division serialises with
+            // 28 digits and the client shows a number nobody can read.
             dashboardDto.ChangeEfficiency = dashboardDto.TotalOrders > 0 && (previousSummary?.TotalOrders ?? 0) > 0
-                ? ((decimal)dashboardDto.CompletedOrders / dashboardDto.TotalOrders * 100) - ((decimal)(previousSummary?.CompletedOrders ?? 0) / (previousSummary?.TotalOrders ?? 1) * 100)
+                ? Math.Round(
+                    ((decimal)dashboardDto.CompletedOrders / dashboardDto.TotalOrders * 100)
+                    - ((decimal)(previousSummary?.CompletedOrders ?? 0) / (previousSummary?.TotalOrders ?? 1) * 100), 2)
                 : 0;
 
             dashboardDto.OrderStatusDistributionTotal = dashboardDto.OrdersByState.Values.Sum();
