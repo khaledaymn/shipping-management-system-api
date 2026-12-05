@@ -1,4 +1,4 @@
-﻿using ShippingManagementSystem.Domain.DTOs.BranchDTOs;
+using ShippingManagementSystem.Domain.DTOs.BranchDTOs;
 using System.ComponentModel.DataAnnotations;
 
 namespace ShippingManagementSystem.Domain.DTOs.MerchantDTOs
@@ -40,11 +40,11 @@ namespace ShippingManagementSystem.Domain.DTOs.MerchantDTOs
         /// <example>20</example>
         public int? SpecialPickUp { get; set; }
 
-        /// <summary> Updated list of associated branch IDs. </summary>
+        /// <summary> Updated list of associated branch IDs. Omit to keep the current branches; send an empty list to remove them all. </summary>
         /// <example>[1, 3]</example>
-        public List<int>? BranchesId { get; set; } = new();
+        public List<int>? BranchesId { get; set; }
 
-        /// <summary> Updated custom delivery prices for specific cities. </summary>
-        public List<SpecialDeliveryPriceDTO>? SpecialDeliveryPrices { get; set; } = new();
+        /// <summary> Updated custom delivery prices for specific cities. Omit to keep the current prices; send an empty list to remove them all. </summary>
+        public List<SpecialDeliveryPriceDTO>? SpecialDeliveryPrices { get; set; }
     }
 }
