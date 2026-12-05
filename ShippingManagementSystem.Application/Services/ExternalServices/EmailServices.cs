@@ -1,4 +1,4 @@
-﻿using Castle.Core.Configuration;
+using Castle.Core.Configuration;
 using MailKit.Security;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Configuration;
@@ -223,9 +223,11 @@ namespace ShippingManagementSystem.Application.Services.ExternalServices.EmailSe
             }
             finally
             {
-                // Disconnect and dispose the client
-                await client.DisconnectAsync(true);
-                client.Dispose();
+                // Only disconnect when the connection was actually opened. If ConnectAsync
+                // threw, DisconnectAsync throws too and replaces the message above with a
+                // 500. `using` disposes the client.
+                if (client.IsConnected)
+                    await client.DisconnectAsync(true);
             }
         }
         private MimeMessage CreateEmailMessage(string name, string email, string token)
@@ -291,7 +293,7 @@ namespace ShippingManagementSystem.Application.Services.ExternalServices.EmailSe
             var mailMessage = new MimeMessage();
             mailMessage.From.Add(new MailboxAddress("Shipping System", _email.From));
             mailMessage.To.Add(new MailboxAddress(name, email));
-            mailMessage.Subject = "Reset Passord";
+            mailMessage.Subject = "Reset Password";
             mailMessage.Body = new TextPart(MimeKit.Text.TextFormat.Html) { Text = content };
 
             return mailMessage;
