@@ -44,7 +44,7 @@ namespace ShippingManagementSystem.Web.Controllers
             Summary = "List charge types",
             Description = "Returns the delivery speed levels (charge types). Each has a name, an `ExtraPrice` and a number of days (`NumOfDay`).\n" +
                           "\n" +
-                          "Filters: price range (`ExtraPrice` min and max), duration range (`MinDays` and `MaxDays`) and `IsDeleted`. The maximum `PageSize` is 100.\n" +
+                          "Filters: price range (`ExtraPrice` min and max), duration range (`MinDays` and `MaxDays`) and `IsDeleted`. There is no enforced upper limit on `PageSize`; large values are allowed.\n" +
                           "\n" +
                           "**Access:** Admin, Merchant, Shipping Representative, or an Employee with the `ChargeTypes.View` permission.\n" +
                           "\n" +
@@ -66,10 +66,11 @@ namespace ShippingManagementSystem.Web.Controllers
         {
             try
             {
-                if (param == null)
+                if (param == null || param.PageIndex < 1 || param.PageSize < 1)
                 {
-                    return BadRequest("Invalid charge type parameters");
+                    return BadRequest(new { message = "PageIndex and PageSize must be greater than 0" });
                 }
+
 
                 var result = await _unitOfWork.ChargeTypeService.GetAllChargeTypesAsync(param);
                 return Ok(result);

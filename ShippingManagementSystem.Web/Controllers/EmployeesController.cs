@@ -62,7 +62,7 @@ namespace ShippingManagementSystem.Web.Controllers
             Summary = "List employees",
             Description = "Returns a paginated list of employees. Each has account details, the assigned branches and `Permission`, which is the name of the employee's group.\n" +
                           "\n" +
-                          "`Search` looks in name, email, phone and address. `IsActive` separates active employees from deactivated ones. The maximum `PageSize` is 10.\n" +
+                          "`Search` looks in name, email, phone and address. `IsActive` separates active employees from deactivated ones. There is no enforced upper limit on `PageSize`; large values are allowed.\n" +
                           "\n" +
                           "**Access:** Admin, or an Employee with the `Employees.View` permission.\n" +
                           "\n" +

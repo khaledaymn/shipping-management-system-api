@@ -45,7 +45,7 @@ namespace ShippingManagementSystem.Web.Controllers
             Summary = "List branches",
             Description = "Returns a paginated list of branches. You can search by name or location, filter by `CityId` and show deleted branches with `IsDeleted`. `CreationDate` is formatted as `yyyy-MM-dd` and the city name is included.\n" +
                           "\n" +
-                          "The maximum `PageSize` is 10.\n" +
+                          "There is no enforced upper limit on `PageSize`; large values are allowed.\n" +
                           "\n" +
                           "**Access:** Admin, Merchant, Shipping Representative, or an Employee with the `Branches.View` permission.\n" +
                           "\n" +
@@ -65,10 +65,11 @@ namespace ShippingManagementSystem.Web.Controllers
         {
             try
             {
-                if (param == null)
+                if (param == null || param.PageIndex < 1 || param.PageSize < 1)
                 {
-                    return BadRequest("Invalid branch parameters");
+                    return BadRequest(new { message = "PageIndex and PageSize must be greater than 0" });
                 }
+
 
                 var result = await _unitOfWork.BranchService.GetAllBranchesAsync(param);
                 return Ok(result);

@@ -35,7 +35,7 @@ namespace ShippingManagementSystem.Web.Controllers
         [SwaggerOperation(
             OperationId = "GetRejectedReasonsList",
             Summary = "List rejection reasons",
-            Description = "Returns a paginated list of the reasons used when a delivery is rejected or fails. You can search the text, show deleted reasons with `IsDeleted` and sort. The maximum `PageSize` is 100.\n" +
+            Description = "Returns a paginated list of the reasons used when a delivery is rejected or fails. You can search the text, show deleted reasons with `IsDeleted` and sort. There is no enforced upper limit on `PageSize`; large values are allowed.\n" +
                           "\n" +
                           "**Access:** Public. No token needed. (The authorization attributes are commented out in the code.)\n" +
                           "\n" +
@@ -55,6 +55,11 @@ namespace ShippingManagementSystem.Web.Controllers
         [ProducesResponseType(typeof(string), StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> GetAllRejectedReasons([FromQuery] RejectedReasonParams param)
         {
+                if (param == null || param.PageIndex < 1 || param.PageSize < 1)
+                {
+                    return BadRequest(new { message = "PageIndex and PageSize must be greater than 0" });
+                }
+
             var result = await _uniteOfWork.RejectedReasonService.GetAllRejectedReasonsAsync(param);
             return Ok(result);
         }

@@ -42,7 +42,7 @@ namespace ShippingManagementSystem.Web.Controllers
         [SwaggerOperation(
             OperationId = "GetGovernoratesList",
             Summary = "List governorates",
-            Description = "Returns a paginated list of governorates. You can search by name, show deleted ones with `IsDeleted` and sort. `PageIndex` and `PageSize` must be at least 1. The maximum `PageSize` is 100.\n" +
+            Description = "Returns a paginated list of governorates. You can search by name, show deleted ones with `IsDeleted` and sort. `PageIndex` and `PageSize` must be at least 1. There is no enforced upper limit on `PageSize`; large values are allowed.\n" +
                           "\n" +
                           "**Access:** Admin, Merchant, Shipping Representative, or an Employee with the `Governorates.View` permission.\n" +
                           "\n" +

@@ -60,12 +60,17 @@ namespace ShippingManagementSystem.Web.Controllers
         {
             try
             {
+                if (param == null || param.PageIndex < 1 || param.PageSize < 1)
+                {
+                    return BadRequest(new { message = "PageIndex and PageSize must be greater than 0" });
+                }
+
                 var result = await _unitOfWork.GroupService.GetAllGroupsAsync(param);
                 return Ok(result);
             }
             catch (Exception ex)
             {
-                return BadRequest($"Error retrieving groups: {ex.Message}");
+                return BadRequest(new { message = "An error occurred while retrieving groups", error = ex.Message });
             }
         }
         #endregion
