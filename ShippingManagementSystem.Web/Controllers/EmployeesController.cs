@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ShippingManagementSystem.Application.DTOs.AuthenticationDTOs;
@@ -16,6 +16,7 @@ using ShippingManagementSystem.Web.Swagger.EmployeesExamples.Responses.Error;
 using ShippingManagementSystem.Web.Swagger.EmployeesExamples.Responses.Success;
 using ShippingManagementSystem.Web.Swagger.Schemas;
 using Swashbuckle.AspNetCore.Annotations;
+using System.Security.Claims;
 using Swashbuckle.AspNetCore.Filters;
 
 namespace ShippingManagementSystem.Web.Controllers
@@ -29,6 +30,24 @@ namespace ShippingManagementSystem.Web.Controllers
         public EmployeesController(IUnitOfWork unitOfWork)
         {
             _unitOfWork = unitOfWork;
+        }
+
+        /// <summary>
+        /// Id of the user the request is authenticated as. Taken from the token,
+        /// never from the request body. The email fallback only matters for
+        /// tokens issued before the id claim was added to the JWT.
+        /// </summary>
+        private async Task<string?> GetCallerIdAsync()
+        {
+            var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!string.IsNullOrEmpty(id))
+                return id;
+
+            var email = User.FindFirstValue(ClaimTypes.Email);
+            if (string.IsNullOrEmpty(email))
+                return null;
+
+            return await _unitOfWork.AuthenticationService.GetUserIdByEmailAsync(email);
         }
 
         #region Get All Employees
@@ -273,7 +292,7 @@ namespace ShippingManagementSystem.Web.Controllers
         [SwaggerOperation(
             OperationId = "PostChangePassword",
             Summary = "Change your password",
-            Description = "Changes the password of a logged-in user. The request needs the current password and the new one. The new password must be different from the current one.\n" +
+            Description = "Changes **your own** password. The user is taken from the token, not from the body: a body `userId` that belongs to someone else is rejected with 403. The request needs the current password and the new one. The new password must be different from the current one.\n" +
                           "\n" +
                           "After the change the user has to log in with the new password.\n" +
                           "\n" +
@@ -300,6 +319,17 @@ namespace ShippingManagementSystem.Web.Controllers
             {
                 if (!ModelState.IsValid)
                     return BadRequest(ModelState);
+
+                var callerId = await GetCallerIdAsync();
+                if (string.IsNullOrEmpty(callerId))
+                    return Unauthorized(new { Message = "Your session is not valid. Please log in again." });
+
+                if (!string.IsNullOrEmpty(model.UserId) && model.UserId != callerId)
+                    return StatusCode(StatusCodes.Status403Forbidden,
+                        new { Message = "You can only change your own password." });
+
+                // The password being changed is always the caller's, whatever the body says.
+                model.UserId = callerId;
 
                 var result = await _unitOfWork.AuthenticationService.ChangePassword(model);
 
@@ -373,7 +403,7 @@ namespace ShippingManagementSystem.Web.Controllers
         [SwaggerOperation(
             OperationId = "PutEditProfile",
             Summary = "Edit your profile",
-            Description = "Updates a user's profile. Only the fields you send with a value are changed. Fields you leave out or send as `null` stay as they are.\n" +
+            Description = "Updates **your own** profile. The user is taken from the token, not from the body: a body `id` that belongs to someone else is rejected with 403. Only the fields you send with a value are changed. Fields you leave out or send as `null` stay as they are.\n" +
                           "\n" +
                           "Changing the email or username changes what the user logs in with.\n" +
                           "\n" +
@@ -394,8 +424,19 @@ namespace ShippingManagementSystem.Web.Controllers
         {
             try
             {
-                if (!ModelState.IsValid || string.IsNullOrEmpty(dto.Id))
+                if (!ModelState.IsValid)
                     return BadRequest(new { Message = "Invalid user data." });
+
+                var callerId = await GetCallerIdAsync();
+                if (string.IsNullOrEmpty(callerId))
+                    return Unauthorized(new { Message = "Your session is not valid. Please log in again." });
+
+                if (!string.IsNullOrEmpty(dto.Id) && dto.Id != callerId)
+                    return StatusCode(StatusCodes.Status403Forbidden,
+                        new { Message = "You can only edit your own profile." });
+
+                // The profile being edited is always the caller's, whatever the body says.
+                dto.Id = callerId;
 
                 var (isSuccess, message) = await _unitOfWork.AuthenticationService.UpdateUserData(dto);
                 if (!isSuccess)
