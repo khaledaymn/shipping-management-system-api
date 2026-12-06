@@ -17,6 +17,7 @@ using ShippingManagementSystem.Web.Swagger.EmployeesExamples.Responses.Success;
 using ShippingManagementSystem.Web.Swagger.Schemas;
 using Swashbuckle.AspNetCore.Annotations;
 using System.Security.Claims;
+using Helper = ShippingManagementSystem.Application.Helper;
 using Swashbuckle.AspNetCore.Filters;
 
 namespace ShippingManagementSystem.Web.Controllers
@@ -48,6 +49,27 @@ namespace ShippingManagementSystem.Web.Controllers
                 return null;
 
             return await _unitOfWork.AuthenticationService.GetUserIdByEmailAsync(email);
+        }
+
+        /// <summary>
+        /// Whether the caller may read a profile that is not their own. Same rule the rest of
+        /// the API uses: Admin always, an Employee only with the View permission of the module
+        /// the profile belongs to.
+        /// </summary>
+        private bool CanReadOtherProfiles(string role)
+        {
+            if (User.IsInRole(Roles.Admin))
+                return true;
+
+            var permission = role switch
+            {
+                Roles.Employee => Helper.Employees.View,
+                Roles.Merchant => Helper.Merchants.View,
+                Roles.ShippingRepresentative => Helper.ShippingRepresentatives.View,
+                _ => null
+            };
+
+            return permission is not null && User.HasClaim(Constants.Permission, permission);
         }
 
         #region Get All Employees
@@ -364,12 +386,13 @@ namespace ShippingManagementSystem.Web.Controllers
                           "\n" +
                           "An employee profile includes a `Permissions` map. A merchant profile includes the merchant's special city prices.\n" +
                           "\n" +
-                          "The endpoint does not check that the id belongs to the caller. Any logged-in user can read any profile.\n" +
+                          "You can always read your own profile. Reading someone else's needs Admin, or an Employee with the View permission of the module that profile belongs to (`Employees.View`, `Merchants.View` or `Delivery.View`); anything else is rejected with 403.\n" +
                           "\n" +
                           "**Access:** Any logged-in user (Admin, Merchant, Shipping Representative or Employee).\n" +
                           "\n" +
                           "**Errors:**\n" +
-                          "- 404: user not found.\n" +
+                          "- 403: the id belongs to another user and the caller is not allowed to read it. The body is `{ message }`.\n" +
+                          "- 404: user not found. The body is `{ message }`.\n" +
                           "- 500: unexpected server error.",
             Tags = new[] { "1. Account & Authentication" }
         )]
@@ -385,10 +408,18 @@ namespace ShippingManagementSystem.Web.Controllers
         {
             try
             {
+                var callerId = await GetCallerIdAsync();
+                if (string.IsNullOrEmpty(callerId))
+                    return Unauthorized(new { message = "Your session is not valid. Please log in again." });
+
+                if (!string.IsNullOrEmpty(id) && id != callerId && !CanReadOtherProfiles(role))
+                    return StatusCode(StatusCodes.Status403Forbidden,
+                        new { message = "You can only read your own profile." });
+
                 var userdata = await _unitOfWork.AuthenticationService.GetSpecificUser(role, id);
                 if (userdata == null)
                 {
-                    return NotFound("User not found");
+                    return NotFound(new { message = "User not found" });
                 }
                 return Ok(userdata);
             }
