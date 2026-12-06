@@ -1,6 +1,6 @@
 # ShipSmart: Shipping Management System (API)
 
-ASP.NET Core Web API behind **ShipSmart**, a shipping and delivery management platform for merchants, employees, admins and delivery reps. The Angular client lives in [ShippingManagementSystem](https://github.com/khaledaymn/ShippingManagementSystem).
+ASP.NET Core Web API behind **ShipSmart**, a shipping and delivery management platform for merchants, employees, admins and delivery reps. The Angular client lives in [ShippingManagementSystem](https://github.com/khaledaymn/shipping-management-system-web).
 
 **Live demo (web app):** https://shipping-management-system.vercel.app/
 
